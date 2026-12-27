@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MonBudget – Gérer mes finances</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#273449; --text:#e2e8f0; --muted:#94a3b8;
+    --accent:#22c55e; --accent2:#3b82f6; --danger:#ef4444; --warn:#f59e0b; --border:#334155;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  header{background:linear-gradient(135deg,#14532d,#1e3a8a);padding:20px 24px}
+  header h1{font-size:1.6rem}
+  header p{color:#cbd5e1;font-size:.95rem}
+  nav{display:flex;gap:6px;flex-wrap:wrap;padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+  nav button{background:transparent;color:var(--muted);border:1px solid transparent;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:.95rem}
+  nav button:hover{color:var(--text);background:var(--panel2)}
+  nav button.active{color:#fff;background:var(--accent2)}
+  main{max-width:1150px;margin:0 auto;padding:24px}
+  section{display:none}
+  section.active{display:block;animation:fade .25s}
+  @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1}}
+  h2{margin-bottom:14px;font-size:1.35rem}
+  h3{margin-bottom:8px;font-size:1.08rem}
+  .grid{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}
+  .stat .label{color:var(--muted);font-size:.85rem}
+  .stat .value{font-size:1.6rem;font-weight:700;margin-top:4px}
+  .pos{color:var(--accent)} .neg{color:var(--danger)}
+  .muted{color:var(--muted);font-size:.9rem}
+  form.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+  label{display:flex;flex-direction:column;font-size:.82rem;color:var(--muted);gap:4px}
+  input,select{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px;font-size:.95rem}
+  input:focus,select:focus{outline:2px solid var(--accent2);border-color:transparent}
+  .btn{background:var(--accent);color:#052e16;border:none;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer}
+  .btn:hover{filter:brightness(1.1)}
+  .btn.blue{background:var(--accent2);color:#fff}
+  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+  .btn.small{padding:4px 9px;font-size:.8rem}
+  .del{background:transparent;border:none;color:var(--danger);cursor:pointer;font-size:1rem}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-weight:500;font-size:.82rem;text-transform:uppercase}
+  .table-wrap{max-height:380px;overflow:auto}
+  .bar{height:10px;background:var(--bg);border-radius:6px;overflow:hidden;margin:6px 0}
+  .bar > div{height:100%;background:var(--accent);border-radius:6px;transition:width .4s}
+  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.75rem;font-weight:600}
+  .risk1{background:#14532d;color:#86efac} .risk2{background:#3f3f1a;color:#fde047}
+  .risk3{background:#4a2a0a;color:#fdba74} .risk4{background:#4c1010;color:#fca5a5}
+  .livret .rate{font-size:2rem;font-weight:800;color:var(--accent)}
+  .livret ul,.placement ul{margin:8px 0 0 18px;font-size:.9rem}
+  .livret li,.placement li{margin:3px 0}
+  details{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  details[open] summary{margin-bottom:10px}
+  .info{background:#172554;border-left:4px solid var(--accent2);padding:12px 16px;border-radius:8px;font-size:.9rem;margin:14px 0}
+  .warnbox{background:#422006;border-left:4px solid var(--warn);padding:12px 16px;border-radius:8px;font-size:.9rem;margin:14px 0}
+  canvas{max-width:100%}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:.82rem}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .goal{margin-bottom:14px}
+  .goal-head{display:flex;justify-content:space-between;align-items:center;font-size:.92rem}
+  .tips li{margin:6px 0 6px 18px}
+  footer{text-align:center;color:var(--muted);font-size:.8rem;padding:30px 20px}
+  @media(max-width:600px){main{padding:14px} .stat .value{font-size:1.3rem}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💶 MonBudget</h1>
+  <p>Suiston budget, comprends les livrets et les placements, et fais grandir ton épargne.</p>
+</header>
+
+<nav id="nav">
+  <button class="active" data-tab="dashboard">📊 Tableau de bord</button>
+  <button data-tab="budget">🧾 Budget</button>
+  <button data-tab="epargne">🎯 Suivi épargne</button>
+  <button data-tab="livrets">🏦 Livrets</button>
+  <button data-tab="placements">📈 Placements</button>
+  <button data-tab="simulateur">🧮 Simulateur</button>
+</nav>
+
+<main>
+
+<!-- ================= TABLEAU DE BORD ================= -->
+<section id="dashboard" class="active">
+  <h2>Tableau de bord – <span id="currentMonthLabel"></span></h2>
+  <div class="grid g4">
+    <div class="card stat"><div class="label">Revenus du mois</div><div class="value pos" id="statIncome">0 €</div></div>
+    <div class="card stat"><div class="label">Dépenses du mois</div><div class="value neg" id="statExpense">0 €</div></div>
+    <div class="card stat"><div class="label">Reste à vivre</div><div class="value" id="statBalance">0 €</div></div>
+    <div class="card stat"><div class="label">Épargne totale</div><div class="value pos" id="statSavings">0 €</div></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>Répartition des dépenses</h3>
+      <canvas id="pieChart" width="320" height="220"></canvas>
+      <div class="legend" id="pieLegend"></div>
+    </div>
+    <div class="card">
+      <h3>Évolution sur 6 mois</h3>
+      <canvas id="barChart" width="420" height="240"></canvas>
+      <div class="legend"><span><i style="background:#22c55e"></i>Revenus</span><span><i style="background:#ef4444"></i>Dépenses</span></div>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>Règle 50 / 30 / 20</h3>
+      <p class="muted">Une méthode simple : 50 % pour les besoins, 30 % pour les envies, 20 % pour l'épargne.</p>
+      <div id="rule503020" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h3>💡 Conseils personnalisés</h3>
+      <ul class="tips" id="tips"></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BUDGET ================= -->
+<section id="budget">
+  <h2>Mes revenus et dépenses</h2>
+  <div class="card">
+    <form class="inline" id="txForm">
+      <label>Type
+        <select id="txType">
+          <option value="depense">Dépense</option>
+          <option value="revenu">Revenu</option>
+        </select>
+      </label>
+      <label>Description<input id="txDesc" placeholder="ex : Courses" required></label>
+      <label>Montant (€)<input id="txAmount" type="number" step="0.01" min="0" required style="width:110px"></label>
+      <label>Catégorie<select id="txCat"></select></label>
+      <label>Date<input id="txDate" type="date" required></label>
+      <button class="btn" type="submit">+ Ajouter</button>
+    </form>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <h3>Historique</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="month" id="filterMonth">
+        <button class="btn ghost small" id="exportBtn">⬇ Export CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Description</th><th>Catégorie</th><th>Montant</th><th></th></tr></thead>
+        <tbody id="txTable"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="txEmpty" style="margin-top:10px">Aucune opération ce mois-ci. Ajoute ta première dépense ou ton premier revenu !</p>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Plafonds de dépenses par catégorie</h3>
+    <p class="muted">Fixe une limite mensuelle pour chaque catégorie et vois où tu en es.</p>
+    <div id="limits" class="grid g3" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- ================= SUIVI EPARGNE ================= -->
+<section id="epargne">
+  <h2>Suivi de mon épargne</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Mes comptes d'épargne</h3>
+      <form class="inline" id="accForm" style="margin-bottom:12px">
+        <label>Support
+          <select id="accType">
+            <option>Livret A</option><option>LDDS</option><option>LEP</option><option>Livret Jeune</option>
+            <option>PEL</option><option>Assurance-vie</option><option>PEA</option><option>Compte-titres</option>
+            <option>Livret bancaire</option><option>Autre</option>
+          </select>
+        </label>
+        <label>Solde (€)<input id="accAmount" type="number" step="0.01" min="0" required style="width:110px"></label>
+        <label>Taux annuel (%)<input id="accRate" type="number" step="0.01" style="width:90px"></label>
+        <button class="btn" type="submit">Ajouter</button>
+      </form>
+      <table>
+        <thead><tr><th>Support</th><th>Solde</th><th>Taux</th><th>Intérêts/an</th><th></th></tr></thead>
+        <tbody id="accTable"></tbody>
+      </table>
+      <p class="muted" style="margin-top:10px">Total : <strong id="accTotal">0 €</strong> · Intérêts estimés : <strong id="accInterest" class="pos">0 €/an</strong></p>
+    </div>
+
+    <div class="card">
+      <h3>Mes objectifs</h3>
+      <form class="inline" id="goalForm" style="margin-bottom:14px">
+        <label>Objectif<input id="goalName" placeholder="ex : Permis de conduire" required></label>
+        <label>Montant visé (€)<input id="goalTarget" type="number" min="1" required style="width:110px"></label>
+        <label>Date limite<input id="goalDate" type="date"></label>
+        <button class="btn" type="submit">Créer</button>
+      </form>
+      <div id="goals"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Fonds d'urgence</h3>
+    <p class="muted">On conseille de garder 3 à 6 mois de dépenses sur un livret disponible à tout moment.</p>
+    <div id="emergency" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<!-- ================= LIVRETS ================= -->
+<section id="livrets">
+  <h2>Les livrets d'épargne réglementés</h2>
+  <div class="info">
+    Taux en vigueur fin 2026 (depuis le 1er août 2026). Les taux sont fixés par l'État et peuvent changer au <strong>1er février</strong> et au <strong>1er août</strong> : prochaine révision possible le 1er février 2027. Pense à vérifier sur service-public.fr.
+  </div>
+
+  <div class="grid g3">
+    <div class="card livret">
+      <h3>Livret A</h3>
+      <div class="rate">1,70 %</div>
+      <span class="tag risk1">Sans risque</span> <span class="tag risk1">Net d'impôt</span>
+      <ul>
+        <li><strong>Plafond :</strong> 22 950 €</li>
+        <li><strong>Pour qui :</strong> tout le monde, 1 seul par personne</li>
+        <li><strong>Disponibilité :</strong> argent retirable à tout moment</li>
+        <li><strong>Idéal pour :</strong> le fonds d'urgence</li>
+      </ul>
+    </div>
+    <div class="card livret">
+      <h3>LDDS</h3>
+      <div class="rate">1,70 %</div>
+      <span class="tag risk1">Sans risque</span> <span class="tag risk1">Net d'impôt</span>
+      <ul>
+        <li><strong>Plafond :</strong> 12 000 €</li>
+        <li><strong>Pour qui :</strong> majeurs domiciliés fiscalement en France</li>
+        <li><strong>Disponibilité :</strong> immédiate</li>
+        <li><strong>Idéal pour :</strong> compléter un Livret A plein</li>
+      </ul>
+    </div>
+    <div class="card livret">
+      <h3>LEP</h3>
+      <div class="rate">2,50 %</div>
+      <span class="tag risk1">Sans risque</span> <span class="tag risk1">Net d'impôt</span>
+      <ul>
+        <li><strong>Plafond :</strong> 10 000 €</li>
+        <li><strong>Pour qui :</strong> revenus modestes (sous plafond de revenu fiscal)</li>
+        <li><strong>Disponibilité :</strong> immédiate</li>
+        <li><strong>Idéal pour :</strong> le meilleur livret si tu y as droit !</li>
+      </ul>
+    </div>
+    <div class="card livret">
+      <h3>Livret Jeune</h3>
+      <div class="rate">≥ 1,70 %</div>
+      <span class="tag risk1">Sans risque</span> <span class="tag risk1">Net d'impôt</span>
+      <ul>
+        <li><strong>Plafond :</strong> 1 600 €</li>
+        <li><strong>Pour qui :</strong> 12 à 25 ans, résidant en France</li>
+        <li><strong>Taux :</strong> au moins celui du Livret A, la banque peut faire mieux</li>
+        <li><strong>Idéal pour :</strong> les étudiants, à comparer entre banques</li>
+      </ul>
+    </div>
+    <div class="card livret">
+      <h3>PEL</h3>
+      <div class="rate">≈ 2 % brut</div>
+      <span class="tag risk1">Sans risque</span> <span class="tag risk2">Imposé (30 %)</span>
+      <ul>
+        <li><strong>Plafond :</strong> 61 200 €</li>
+        <li><strong>Taux :</strong> fixé à l'ouverture pour toute la durée (à vérifier selon la date)</li>
+        <li><strong>Contraintes :</strong> versements réguliers obligatoires, argent bloqué</li>
+        <li><strong>Idéal pour :</strong> un projet immobilier à 4-10 ans</li>
+      </ul>
+    </div>
+    <div class="card livret">
+      <h3>Livrets bancaires (« super livrets »)</h3>
+      <div class="rate">variable</div>
+      <span class="tag risk1">Sans risque</span> <span class="tag risk2">Imposé (30 %)</span>
+      <ul>
+        <li><strong>Plafond :</strong> souvent très élevé</li>
+        <li><strong>Attention :</strong> taux « boostés » souvent temporaires (2-3 mois)</li>
+        <li><strong>Fiscalité :</strong> flat tax de 30 %, donc compare le taux net</li>
+        <li><strong>Idéal pour :</strong> quand les livrets réglementés sont pleins</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>📌 Dans quel ordre remplir tes livrets ?</h3>
+    <ol style="margin:8px 0 0 20px">
+      <li><strong>LEP</strong> si tu es éligible : c'est le mieux rémunéré.</li>
+      <li><strong>Livret Jeune</strong> si tu as entre 12 et 25 ans et que ta banque offre un bon taux.</li>
+      <li><strong>Livret A</strong>, puis <strong>LDDS</strong> : même taux, même fiscalité.</li>
+      <li>Au-delà : livret bancaire, ou placements à plus long terme (onglet Placements).</li>
+    </ol>
+    <div class="info">
+      <strong>Règle des quinzaines :</strong> les intérêts sont calculés par quinzaine (du 1er au 15 et du 16 à la fin du mois). Un dépôt rapporte à partir du 1er ou du 16 qui suit, et un retrait arrête les intérêts dès la quinzaine en cours. Les intérêts sont versés le 31 décembre.
+    </div>
+    <div class="warnbox">
+      <strong>Inflation :</strong> avec une inflation autour de 3 % fin 2026, le Livret A à 1,70 % rapporte <em>moins</em> que la hausse des prix.Ton argent est en sécurité mais perd un peu de pouvoir d'achat. Les livrets servent surtout à l'épargne de précaution, pas à faire fructifier sur le long terme.
+    </div>
+  </div>
+</section>
+
+<!-- ================= PLACEMENTS ================= -->
+<section id="placements">
+  <h2>Comprendre les différents placements</h2>
+  <p class="muted" style="margin-bottom:14px">Règle d'or : <strong>plus le rendement espéré est élevé, plus le risque est grand</strong>. Clique sur chaque placement pour en savoir plus.</p>
+
+  <div class="card" style="margin-bottom:16px">
+    <h3>La pyramide de l'épargne</h3>
+    <ol style="margin:8px 0 0 20px">
+      <li><strong>Base :</strong> fonds d'urgence (3 à 6 mois de dépenses) sur des livrets.</li>
+      <li><strong>Milieu :</strong> projets à moyen terme (2-8 ans) : fonds euros, PEL, mélange prudent.</li>
+      <li><strong>Sommet :</strong> long terme (8 ans et plus) : actions/ETF via PEA ou assurance-vie.</li>
+      <li><strong>Pointe (optionnel) :</strong> placements spéculatifs (crypto…), uniquement de l'argent que tu peux perdre.</li>
+    </ol>
+  </div>
+
+  <div class="placement">
+  <details>
+    <summary>🛡️ Assurance-vie – fonds euros <span class="tag risk1">Risque faible</span></summary>
+    <p>Une enveloppe très flexible. Le <strong>fonds euros</strong> garantit le capital (selon les contrats) et verse un rendement chaque année, en général supérieur au Livret A mais imposé.</p>
+    <ul>
+      <li><strong>Horizon :</strong> moyen à long terme (idéalement 8 ans et plus pour la fiscalité)</li>
+      <li><strong>Avantages :</strong> argent récupérable, fiscalité allégée après 8 ans, transmission</li>
+      <li><strong>Inconvénients :</strong> frais selon les contrats, rendement variable chaque année</li>
+      <li><strong>Astuce :</strong> préfère les contrats en ligne sans frais sur versement</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>📊 Assurance-vie – unités de compte <span class="tag risk3">Risque moyen à élevé</span></summary>
+    <p>Dans la même assurance-vie, tu peux investir sur des <strong>unités de compte</strong> (actions, ETF, immobilier…). Le capital n'est pas garanti.</p>
+    <ul>
+      <li><strong>Horizon :</strong> 8 ans et plus</li>
+      <li><strong>Avantages :</strong> potentiel de rendement plus élevé, diversification</li>
+      <li><strong>Inconvénients :</strong> risque de perte, frais de gestion à surveiller</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>🇪🇺 PEA (Plan d'Épargne en Actions) <span class="tag risk3">Risque élevé</span></summary>
+    <p>Un compte pour acheter des <strong>actions européennes</strong> et des ETF éligibles (y compris des ETF qui répliquent le monde entier) avec une fiscalité avantageuse.</p>
+    <ul>
+      <li><strong>Plafond :</strong> 150 000 € de versements</li>
+      <li><strong>Fiscalité :</strong> après 5 ans, gains exonérés d'impôt sur le revenu (restent les prélèvements sociaux)</li>
+      <li><strong>Horizon :</strong> 5 ans minimum, idéalement 10 ans et plus</li>
+      <li><strong>Astuce :</strong> ouvre-le tôt, même avec peu d'argent, pour lancer le compteur des 5 ans</li>
+      <li>Il existe aussi un <strong>PEA Jeune</strong> pour les 18-25 ans rattachés au foyer fiscal de leurs parents (plafond 20 000 €).</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>🌍 ETF (trackers) <span class="tag risk3">Risque élevé</span></summary>
+    <p>Un ETF est un fonds qui <strong>réplique un indice</strong> (ex : MSCI World = environ 1 500 grandes entreprises mondiales). C'est la manière la plus simple et la moins chère d'investir en Bourse.</p>
+    <ul>
+      <li><strong>Avantages :</strong> frais très bas, diversification immédiate, pas besoin de choisir les actions</li>
+      <li><strong>Stratégie populaire :</strong> investir une somme fixe chaque mois (DCA), sans essayer de deviner le marché</li>
+      <li><strong>Où :</strong> dans un PEA, une assurance-vie ou un compte-titres</li>
+      <li><strong>Attention :</strong> la valeur peut baisser de 30 % ou plus pendant une crise</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>📁 Compte-titres ordinaire (CTO) <span class="tag risk3">Risque élevé</span></summary>
+    <p>Un compte sans plafond ni restriction géographique pour acheter actions, ETF, obligations du monde entier.</p>
+    <ul>
+      <li><strong>Fiscalité :</strong> flat tax de 30 % sur les gains</li>
+      <li><strong>Avantages :</strong> liberté totale, pas de plafond</li>
+      <li><strong>Inconvénients :</strong> aucune fiscalité avantageuse, à utiliser après le PEA</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>🏢 SCPI (immobilier « papier ») <span class="tag risk2">Risque moyen</span></summary>
+    <p>Tu achètes des parts d'une société qui possède des immeubles (bureaux, commerces, santé…) et tu reçois une part des loyers.</p>
+    <ul>
+      <li><strong>Horizon :</strong> 8-10 ans minimum</li>
+      <li><strong>Avantages :</strong> investir dans l'immobilier sans gérer de locataire</li>
+      <li><strong>Inconvénients :</strong> frais d'entrée élevés (souvent 8-10 %), revente parfois difficile, capital non garanti</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>🏠 Immobilier locatif <span class="tag risk2">Risque moyen</span></summary>
+    <p>Acheter un logement pour le louer, souvent avec un crédit (effet de levier).</p>
+    <ul>
+      <li><strong>Avantages :</strong> utiliser l'argent de la banque, revenus réguliers</li>
+      <li><strong>Inconvénients :</strong> gros montant, gestion, travaux, vacance locative, peu liquide</li>
+      <li>Plutôt un projet pour plus tard, une fois les revenus stables.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>👴 PER (Plan d'Épargne Retraite) <span class="tag risk2">Risque variable</span></summary>
+    <p>Épargne bloquée jusqu'à la retraite (sauf cas particuliers comme l'achat de la résidence principale). Les versements peuvent être déduits des revenus imposables.</p>
+    <ul>
+      <li><strong>Intéressant si :</strong> tu paies beaucoup d'impôt sur le revenu</li>
+      <li><strong>Peu adapté :</strong> aux étudiants non imposables</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>₿ Cryptomonnaies <span class="tag risk4">Risque très élevé</span></summary>
+    <p>Actifs numériques comme le Bitcoin ou l'Ethereum. Extrêmement volatils : des variations de plus de 50 % sont fréquentes.</p>
+    <ul>
+      <li><strong>Règle :</strong> n'investis que ce que tu acceptes de perdre entièrement</li>
+      <li><strong>Méfiance :</strong> arnaques fréquentes (faux influenceurs, promesses de gains garantis)</li>
+      <li>Utilise une plateforme enregistrée auprès de l'AMF</li>
+      <li><strong>Fiscalité :</strong> flat tax de 30 % sur les plus-values</li>
+    </ul>
+  </details>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Comparatif rapide</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Placement</th><th>Risque</th><th>Disponibilité</th><th>Horizon</th><th>Fiscalité</th></tr></thead>
+      <tbody>
+        <tr><td>Livret A / LDDS / LEP</td><td><span class="tag risk1">Nul</span></td><td>Immédiate</td><td>Court</td><td>Exonéré</td></tr>
+        <tr><td>Fonds euros</td><td><span class="tag risk1">Faible</span></td><td>Quelques jours</td><td>Moyen</td><td>Avantageuse après 8 ans</td></tr>
+        <tr><td>PEL</td><td><span class="tag risk1">Nul</span></td><td>Bloqué</td><td>4-10 ans</td><td>30 %</td></tr>
+        <tr><td>SCPI</td><td><span class="tag risk2">Moyen</span></td><td>Faible</td><td>8-10 ans+</td><td>Revenus fonciers</td></tr>
+        <tr><td>PEA (ETF)</td><td><span class="tag risk3">Élevé</span></td><td>Bonne</td><td>5-10 ans+</td><td>Exonéré d'IR après 5 ans</td></tr>
+        <tr><td>CTO</td><td><span class="tag risk3">Élevé</span></td><td>Bonne</td><td>Long</td><td>30 %</td></tr>
+        <tr><td>Crypto</td><td><span class="tag risk4">Très élevé</span></td><td>Bonne</td><td>Spéculatif</td><td>30 %</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="warnbox">Ces informations sont pédagogiques et ne constituent pas un conseil en investissement. Les performances passées ne garantissent pas les performances futures. Pour un conseil personnalisé, adresse-toi à un conseiller agréé.</div>
+  </div>
+</section>
+
+<!-- ================= SIMULATEUR ================= -->
+<section id="simulateur">
+  <h2>Simulateur d'intérêts composés</h2>
+  <div class="grid g2">
+    <div class="card">
+      <form id="simForm" class="grid" style="gap:12px">
+        <label>Placement type
+          <select id="simPreset">
+            <option value="1.7">Livret A / LDDS (1,70 %)</option>
+            <option value="2.5">LEP (2,50 %)</option>
+            <option value="2.5">Fonds euros (≈ 2,5 % estimation)</option>
+            <option value="6">ETF monde (≈ 6 % hypothèse long terme)</option>
+            <option value="custom">Personnalisé</option>
+          </select>
+        </label>
+        <label>Capital de départ (€)<input id="simStart" type="number" value="1000" min="0"></label>
+        <label>Versement mensuel (€)<input id="simMonthly" type="number" value="100" min="0"></label>
+        <label>Taux annuel (%)<input id="simRate" type="number" value="1.7" step="0.1"></label>
+        <label>Durée (années)<input id="simYears" type="number" value="10" min="1" max="50"></label>
+        <button class="btn blue" type="submit">Calculer</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="grid g3" style="gap:10px">
+        <div class="stat"><div class="label">Total versé</div><div class="value" id="simPaid">–</div></div>
+        <div class="stat"><div class="label">Intérêts gagnés</div><div class="value pos" id="simGain">–</div></div>
+        <div class="stat"><div class="label">Capital final</div><div class="value" id="simFinal">–</div></div>
+      </div>
+      <canvas id="simChart" width="460" height="230" style="margin-top:14px"></canvas>
+      <div class="legend"><span><i style="background:#3b82f6"></i>Versements</span><span><i style="background:#22c55e"></i>Intérêts</span></div>
+      <p class="muted" style="margin-top:8px">Simulation indicative, avant impôts et inflation. Les rendements des placements risqués ne sont pas garantis.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  MonBudget · Tes données restent dans ton navigateur (stockage local). ·
+  <button class="btn ghost small" id="resetBtn">Réinitialiser toutes les données</button>
+</footer>
+
+<script type="6b60c73a20bf6306353cb072-text/javascript">
+/* ========== DONNÉES ========== */
+const CATS_DEP = ["Logement","Alimentation","Transport","Loisirs","Shopping","Santé","Abonnements","Études","Autre"];
+const CATS_REV = ["Salaire / job","Bourse","Aide famille","APL / CAF","Autre revenu"];
+const NEEDS = ["Logement","Alimentation","Transport","Santé","Études"];
+const COLORS = ["#22c55e","#3b82f6","#f59e0b","#ef4444","#a855f7","#14b8a6","#ec4899","#eab308","#64748b"];
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+let state = {
+  tx: load("mb_tx", []),
+  accounts: load("mb_acc", []),
+  goals: load("mb_goals", []),
+  limits: load("mb_limits", {})
+};
+const persist = () => { save("mb_tx", state.tx); save("mb_acc", state.accounts); save("mb_goals", state.goals); save("mb_limits", state.limits); };
+
+const fmt = n => n.toLocaleString("fr-FR", {style:"currency", currency:"EUR", maximumFractionDigits: 2});
+const fmt0 = n => n.toLocaleString("fr-FR", {style:"currency", currency:"EUR", maximumFractionDigits: 0});
+const ym = d => d.slice(0,7);
+const today = new Date();
+const thisMonth = today.toISOString().slice(0,7);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ========== NAVIGATION ========== */
+document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#nav button").forEach(x => x.classList.remove("active"));
+  document.querySelectorAll("section").forEach(s => s.classList.remove("active"));
+  b.classList.add("active");
+  document.getElementById(b.dataset.tab).classList.add("active");
+  renderAll();
+}));
+
+/* ========== BUDGET ========== */
+const txType = document.getElementById("txType"), txCat = document.getElementById("txCat");
+function fillCats(){
+  const cats = txType.value === "depense" ? CATS_DEP : CATS_REV;
+  txCat.innerHTML = cats.map(c => `<option>${c}</option>`).join("");
+}
+txType.addEventListener("change", fillCats);
+fillCats();
+document.getElementById("txDate").value = today.toISOString().slice(0,10);
+const filterMonth = document.getElementById("filterMonth");
+filterMonth.value = thisMonth;
+filterMonth.addEventListener("change", renderBudget);
+
+document.getElementById("txForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const amount = parseFloat(document.getElementById("txAmount").value);
+  if (!(amount > 0)) return;
+  state.tx.push({
+    id: uid(), type: txType.value,
+    desc: document.getElementById("txDesc").value.trim(),
+    amount, cat: txCat.value,
+    date: document.getElementById("txDate").value
+  });
+  persist();
+  document.getElementById("txDesc").value = "";
+  document.getElementById("txAmount").value = "";
+  renderAll();
+});
+
+function monthTx(m){ return state.tx.filter(t => ym(t.date) === m); }
+function sums(m){
+  const list = monthTx(m);
+  const inc = list.filter(t => t.type === "revenu").reduce((a,t) => a + t.amount, 0);
+  const exp = list.filter(t => t.type === "depense").reduce((a,t) => a + t.amount, 0);
+  return {inc, exp, list};
+}
+
+function renderBudget(){
+  const m = filterMonth.value || thisMonth;
+  const list = monthTx(m).sort((a,b) => b.date.localeCompare(a.date));
+  document.getElementById("txTable").innerHTML = list.map(t => `
+    <tr>
+      <td>${new Date(t.date).toLocaleDateString("fr-FR")}</td>
+      <td>${esc(t.desc)}</td>
+      <td>${esc(t.cat)}</td>
+      <td class="${t.type === "revenu" ? "pos" : "neg"}">${t.type === "revenu" ? "+" : "−"}${fmt(t.amount)}</td>
+      <td><button class="del" data-del-tx="${t.id}" title="Supprimer">✕</button></td>
+    </tr>`).join("");
+  document.getElementById("txEmpty").style.display = list.length ? "none" : "block";
+
+  // Plafonds
+  const spent = {};
+  list.filter(t => t.type === "depense").forEach(t => spent[t.cat] = (spent[t.cat] || 0) + t.amount);
+  document.getElementById("limits").innerHTML = CATS_DEP.map(c => {
+    const lim = state.limits[c] || 0, s = spent[c] || 0;
+    const pct = lim ? Math.min(100, s / lim * 100) : 0;
+    const color = pct >= 100 ? "var(--danger)" : pct >= 80 ? "var(--warn)" : "var(--accent)";
+    return `<div class="card" style="background:var(--panel2);padding:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <strong>${c}</strong>
+        <input type="number" min="0" placeholder="Plafond" value="${lim || ""}" data-limit="${c}" style="width:95px;padding:4px 8px">
+      </div>
+      <div class="bar"><div style="width:${pct}%;background:${color}"></div></div>
+      <div class="muted">${fmt(s)} ${lim ? "/ " + fmt0(lim) : "dépensés"}${lim && s > lim ? " ⚠️ dépassé" : ""}</div>
+    </div>`;
+  }).join("");
+}
+
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (t.dataset.delTx){ state.tx = state.tx.filter(x => x.id !== t.dataset.delTx); persist(); renderAll(); }
+  if (t.dataset.delAcc){ state.accounts = state.accounts.filter(x => x.id !== t.dataset.delAcc); persist(); renderAll(); }
+  if (t.dataset.delGoal){ state.goals = state.goals.filter(x => x.id !== t.dataset.delGoal); persist(); renderAll(); }
+  if (t.dataset.addGoal){
+    const g = state.goals.find(x => x.id === t.dataset.addGoal);
+    const v = parseFloat(prompt(`Combien ajouter à « ${g.name} » ? (montant négatif pour retirer)`, "50"));
+    if (!isNaN(v)){ g.saved = Math.max(0, g.saved + v); persist(); renderAll(); }
+  }
+});
+document.addEventListener("change", e => {
+  if (e.target.dataset.limit){
+    state.limits[e.target.dataset.limit] = parseFloat(e.target.value) || 0;
+    persist(); renderBudget(); renderDashboard();
+  }
+});
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const rows = [["Date","Type","Description","Catégorie","Montant"]]
+    .concat(state.tx.map(t => [t.date, t.type, `"${t.desc.replace(/"/g,'""')}"`, t.cat, t.amount.toString().replace(".",",")]));
+  const blob = new Blob(["\ufeff" + rows.map(r => r.join(";")).join("\n")], {type:"text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "mon-budget.csv"; a.click();
+});
+
+/* ========== ÉPARGNE ========== */
+const DEFAULT_RATES = {"Livret A":1.7,"LDDS":1.7,"LEP":2.5,"Livret Jeune":1.7,"PEL":2,"Assurance-vie":2.5,"PEA":0,"Compte-titres":0,"Livret bancaire":1,"Autre":0};
+const accType = document.getElementById("accType"), accRate = document.getElementById("accRate");
+accType.addEventListener("change", () => accRate.value = DEFAULT_RATES[accType.value]);
+accRate.value = DEFAULT_RATES[accType.value];
+
+const PLAFONDS = {"Livret A":22950,"LDDS":12000,"LEP":10000,"Livret Jeune":1600,"PEL":61200};
+
+document.getElementById("accForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const amount = parseFloat(document.getElementById("accAmount").value);
+  if (isNaN(amount)) return;
+  const existing = state.accounts.find(a => a.type === accType.value);
+  const rate = parseFloat(accRate.value) || 0;
+  if (existing && accType.value !== "Autre" && accType.value !== "Livret bancaire"){
+    existing.amount = amount; existing.rate = rate;
+  } else {
+    state.accounts.push({id: uid(), type: accType.value, amount, rate});
+  }
+  persist();
+  document.getElementById("accAmount").value = "";
+  renderAll();
+});
+
+document.getElementById("goalForm").addEventListener("submit", e => {
+  e.preventDefault();
+  state.goals.push({
+    id: uid(),
+    name: document.getElementById("goalName").value.trim(),
+    target: parseFloat(document.getElementById("goalTarget").value),
+    date: document.getElementById("goalDate").value,
+    saved: 0
+  });
+  persist();
+  e.target.reset();
+  renderAll();
+});
+
+function renderEpargne(){
+  let total = 0, interest = 0;
+  document.getElementById("accTable").innerHTML = state.accounts.map(a => {
+    total += a.amount;
+    const i = a.amount * a.rate / 100; interest += i;
+    const plaf = PLAFONDS[a.type];
+    const plafInfo = plaf ? `<div class="muted" style="font-size:.75rem">${Math.round(a.amount / plaf * 100)} % du plafond</div>` : "";
+    return `<tr><td>${esc(a.type)}${plafInfo}</td><td>${fmt(a.amount)}</td><td>${a.rate} %</td><td class="pos">${fmt(i)}</td>
+      <td><button class="del" data-del-acc="${a.id}">✕</button></td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="muted">Ajoute tes livrets et placements pour suivre ton épargne.</td></tr>`;
+  document.getElementById("accTotal").textContent = fmt(total);
+  document.getElementById("accInterest").textContent = fmt(interest) + "/an";
+
+  document.getElementById("goals").innerHTML = state.goals.map(g => {
+    const pct = Math.min(100, g.saved / g.target * 100);
+    let extra = "";
+    if (g.date && g.saved < g.target){
+      const months = Math.max(1, Math.ceil((new Date(g.date) - today) / (1000*60*60*24*30.44)));
+      extra = ` · il faut mettre <strong>${fmt0((g.target - g.saved) / months)}/mois</strong> pendant ${months} mois`;
+    }
+    return `<div class="goal">
+      <div class="goal-head"><strong>${pct >= 100 ? "✅ " : "🎯 "}${esc(g.name)}</strong>
+        <span><button class="btn small" data-add-goal="${g.id}">+ / −</button> <button class="del" data-del-goal="${g.id}">✕</button></span></div>
+      <div class="bar"><div style="width:${pct}%"></div></div>
+      <div class="muted">${fmt0(g.saved)} / ${fmt0(g.target)} (${Math.round(pct)} %)${g.date ? " · avant le " + new Date(g.date).toLocaleDateString("fr-FR") : ""}${extra}</div>
+    </div>`;
+  }).join("") || `<p class="muted">Aucun objectif pour l'instant. Exemples : vacances, ordinateur, permis…</p>`;
+
+  // Fonds d'urgence
+  const months = [];
+  for (let i = 1; i <= 3; i++){ const d = new Date(today.getFullYear(), today.getMonth() - i, 1); months.push(d.toISOString().slice(0,7)); }
+  let avgExp = months.map(m => sums(m).exp).filter(x => x > 0);
+  avgExp = avgExp.length ? avgExp.reduce((a,b) => a+b, 0) / avgExp.length : sums(thisMonth).exp;
+  const liquid = state.accounts.filter(a => ["Livret A","LDDS","LEP","Livret Jeune","Livret bancaire"].includes(a.type)).reduce((s,a) => s + a.amount, 0);
+  const el = document.getElementById("emergency");
+  if (!avgExp){ el.innerHTML = `<p class="muted">Ajoute des dépenses dans l'onglet Budget pour calculer ton fonds d'urgence idéal.</p>`; return; }
+  const target = avgExp * 3, cover = liquid / avgExp;
+  el.innerHTML = `<div class="bar"><div style="width:${Math.min(100, liquid / target * 100)}%"></div></div>
+    <p>Dépenses moyennes : <strong>${fmt0(avgExp)}/mois</strong> · Épargne disponible : <strong>${fmt0(liquid)}</strong> · Tu es couvert(e) <strong>${cover.toFixed(1)} mois</strong>.</p>
+    <p class="muted">${cover >= 3 ? "👍Ton fonds d'urgence est constitué ! Tu peux envisager des placements à plus long terme." : `Objectif minimum (3 mois) : ${fmt0(target)}, il manque ${fmt0(target - liquid)}.`}</p>`;
+}
+
+/* ========== DASHBOARD ========== */
+function renderDashboard(){
+  const label = today.toLocaleDateString("fr-FR", {month:"long", year:"numeric"});
+  document.getElementById("currentMonthLabel").textContent = label;
+  const {inc, exp, list} = sums(thisMonth);
+  const bal = inc - exp;
+  document.getElementById("statIncome").textContent = fmt(inc);
+  document.getElementById("statExpense").textContent = fmt(exp);
+  const sb = document.getElementById("statBalance");
+  sb.textContent = fmt(bal); sb.className = "value " + (bal >= 0 ? "pos" : "neg");
+  const totalSav = state.accounts.reduce((s,a) => s + a.amount, 0);
+  document.getElementById("statSavings").textContent = fmt0(totalSav);
+
+  // Camembert
+  const byCat = {};
+  list.filter(t => t.type === "depense").forEach(t => byCat[t.cat] = (byCat[t.cat] || 0) + t.amount);
+  drawPie(byCat);
+  drawBars();
+
+  // 50/30/20
+  const needs = list.filter(t => t.type === "depense" && NEEDS.includes(t.cat)).reduce((s,t) => s + t.amount, 0);
+  const wants = exp - needs;
+  const savedPart = Math.max(0, bal);
+  const rows = [["Besoins", needs, 50, "#3b82f6"], ["Envies", wants, 30, "#f59e0b"], ["Épargne (reste)", savedPart, 20, "#22c55e"]];
+  document.getElementById("rule503020").innerHTML = inc ? rows.map(([n, v, ideal, c]) => {
+    const p = v / inc * 100;
+    return `<div style="margin-bottom:8px"><div class="goal-head"><span>${n}</span><span>${Math.round(p)} % <span class="muted">(idéal ${ideal} %)</span></span></div>
+      <div class="bar"><div style="width:${Math.min(100,p)}%;background:${c}"></div></div></div>`;
+  }).join("") : `<p class="muted">Ajoute tes revenus du mois pour voir ta répartition.</p>`;
+
+  // Conseils
+  const tips = [];
+  if (!state.tx.length) tips.push("Commence par noter tes revenus et dépenses dans l'onglet <strong>Budget</strong>.");
+  if (inc && exp > inc) tips.push("⚠️ Tu dépenses plus que tu ne gagnes ce mois-ci. Regarde les catégories « Loisirs » et « Shopping ».");
+  if (inc && bal / inc >= 0.2) tips.push("👏 Tu épargnes au moins 20 % de tes revenus, bravo !");
+  if (inc && bal > 0 && bal / inc < 0.1) tips.push("Essaie de mettre de côté au moins 10 % de tes revenus dès le début du mois (virement automatique).");
+  const subs = byCat["Abonnements"] || 0;
+  if (subs > 40) tips.push(`Tu as ${fmt0(subs)} d'abonnements ce mois-ci : fais le tri dans ceux que tu n'utilises plus.`);
+  if (!state.accounts.some(a => a.type === "Livret A")) tips.push("Tu n'as pas encore enregistré de <strong>Livret A</strong> : c'est la base pour un fonds d'urgence.");
+  if (!state.accounts.some(a => a.type === "LEP")) tips.push("Vérifie si tu as droit au <strong>LEP (2,5 %)</strong> : c'est le livret le mieux rémunéré.");
+  const la = state.accounts.find(a => a.type === "Livret A");
+  if (la && la.amount >= 22950) tips.push("Ton Livret A est plein : pense au LDDS, puis à une assurance-vie ou un PEA pour le long terme.");
+  Object.entries(state.limits).forEach(([c, l]) => { if (l && (byCat[c] || 0) > l) tips.push(`Plafond « ${c} » dépassé de ${fmt0(byCat[c] - l)}.`); });
+  if (!state.goals.length) tips.push("Crée un objectif d'épargne : c'est plus motivant d'épargner pour un projet précis.");
+  document.getElementById("tips").innerHTML = tips.slice(0,5).map(t => `<li>${t}</li>`).join("");
+}
+
+/* ========== GRAPHIQUES (canvas natif) ========== */
+function setupCanvas(c){
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.font = "12px system-ui"; ctx.fillStyle = "#94a3b8";
+  return ctx;
+}
+function drawPie(data){
+  const c = document.getElementById("pieChart"), ctx = setupCanvas(c);
+  const entries = Object.entries(data).sort((a,b) => b[1] - a[1]);
+  const total = entries.reduce((s,[,v]) => s + v, 0);
+  const legend = document.getElementById("pieLegend");
+  if (!total){ ctx.fillText("Aucune dépense ce mois-ci", 90, 110); legend.innerHTML = ""; return; }
+  let a = -Math.PI / 2;
+  const cx = c.width / 2, cy = c.height / 2, r = 95;
+  entries.forEach(([k, v], i) => {
+    const s = v / total * Math.PI * 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a, a + s); ctx.closePath();
+    ctx.fillStyle = COLORS[CATS_DEP.indexOf(k) % COLORS.length]; ctx.fill();
+    a += s;
+  });
+  ctx.beginPath(); ctx.arc(cx, cy, 50, 0, Math.PI * 2); ctx.fillStyle = "#1e293b"; ctx.fill();
+  ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 14px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(fmt0(total), cx, cy + 5); ctx.textAlign = "left";
+  legend.innerHTML = entries.map(([k, v]) => `<span><i style="background:${COLORS[CATS_DEP.indexOf(k) % COLORS.length]}"></i>${k} (${Math.round(v / total * 100)} %)</span>`).join("");
+}
+function drawBars(){
+  const c = document.getElementById("barChart"), ctx = setupCanvas(c);
+  const months = [];
+  for (let i = 5; i >= 0; i--){ const d = new Date(today.getFullYear(), today.getMonth() - i, 15); months.push(d); }
+  const data = months.map(d => sums(d.toISOString().slice(0,7)));
+  const max = Math.max(1, ...data.map(d => Math.max(d.inc, d.exp)));
+  const h = c.height - 40, w = c.width - 20, gw = w / 6;
+  data.forEach((d, i) => {
+    const x = 15 + i * gw;
+    const hi = d.inc / max * (h - 10), he = d.exp / max * (h - 10);
+    ctx.fillStyle = "#22c55e"; ctx.fillRect(x + 6, h - hi + 5, gw / 2 - 10, hi);
+    ctx.fillStyle = "#ef4444"; ctx.fillRect(x + gw / 2, h - he + 5, gw / 2 - 10, he);
+    ctx.fillStyle = "#94a3b8"; ctx.textAlign = "center";
+    ctx.fillText(months[i].toLocaleDateString("fr-FR", {month:"short"}), x + gw / 2, c.height - 12);
+  });
+  ctx.textAlign = "left";
+}
+
+/* ========== SIMULATEUR ========== */
+const simPreset = document.getElementById("simPreset"), simRate = document.getElementById("simRate");
+simPreset.addEventListener("change", () => { if (simPreset.value !== "custom") simRate.value = simPreset.value; runSim(); });
+document.getElementById("simForm").addEventListener("submit", e => { e.preventDefault(); runSim(); });
+
+function runSim(){
+  const start = parseFloat(document.getElementById("simStart").value) || 0;
+  const monthly = parseFloat(document.getElementById("simMonthly").value) || 0;
+  const rate = (parseFloat(simRate.value) || 0) / 100;
+  const years = Math.min(50, Math.max(1, parseInt(document.getElementById("simYears").value) || 1));
+  const mr = Math.pow(1 + rate, 1/12) - 1;
+  let bal = start, paid = start;
+  const pts = [{paid, bal}];
+  for (let y = 1; y <= years; y++){
+    for (let m = 0; m < 12; m++){ bal = bal * (1 + mr) + monthly; paid += monthly; }
+    pts.push({paid, bal});
+  }
+  document.getElementById("simPaid").textContent = fmt0(paid);
+  document.getElementById("simGain").textContent = fmt0(bal - paid);
+  document.getElementById("simFinal").textContent = fmt0(bal);
+
+  const c = document.getElementById("simChart"), ctx = setupCanvas(c);
+  const max = Math.max(1, ...pts.map(p => p.bal));
+  const h = c.height - 30, w = c.width - 20, bw = w / pts.length;
+  pts.forEach((p, i) => {
+    const x = 10 + i * bw;
+    const hp = p.paid / max * h, hb = p.bal / max * h;
+    ctx.fillStyle = "#22c55e"; ctx.fillRect(x + 1, h - hb + 5, Math.max(1, bw - 2), hb - hp);
+    ctx.fillStyle = "#3b82f6"; ctx.fillRect(x + 1, h - hp + 5, Math.max(1, bw - 2), hp);
+    if (pts.length <= 15 || i % 5 === 0){
+      ctx.fillStyle = "#94a3b8"; ctx.textAlign = "center";
+      ctx.fillText(i + "a", x + bw / 2, c.height - 8);
+    }
+  });
+  ctx.textAlign = "left";
+}
+
+/* ========== RESET & INIT ========== */
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (confirm("Supprimer toutes tes données (opérations, comptes, objectifs) ?")){
+    state = {tx: [], accounts: [], goals: [], limits: {}};
+    persist(); renderAll();
+  }
+});
+
+function renderAll(){ renderDashboard(); renderBudget(); renderEpargne(); }
+renderAll();
+runSim();
+</script>
+<script src="/cdn-cgi/scripts/7d0fa10a/cloudflare-static/rocket-loader.min.js" data-cf-settings="6b60c73a20bf6306353cb072-|49" defer></script></body>
+</html>
